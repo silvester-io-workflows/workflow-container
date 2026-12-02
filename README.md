@@ -90,3 +90,18 @@ Consumers requiring immutable references should pin an image digest.
 
 The `@v1` in the `uses:` example selects this reusable workflow's branch;
 it is separate from a container image tag such as `:v1`.
+
+## Preparing a context without another runner
+
+The reusable workflow accepts optional `prepare_script` (repository-relative
+shell script) and `dotnet_version` (SDK version, installed only when missing).
+The script prepares the build context in the publishing job's checked-out
+workspace. Existing artifact-based callers are unchanged.
+
+The publishing steps are also available directly as a composite action,
+`silvester-io-workflows/workflow-container@v1`, for callers already executing
+a build in their own job. Provide `registry_token`, optionally
+`registry_username`, and the same runner, context, dockerfile, registry,
+image_name and platforms inputs. The caller must check out source and prepare
+the context first, and grant packages: write. The reusable workflow retains
+its concurrency and existing input/secret contract.
