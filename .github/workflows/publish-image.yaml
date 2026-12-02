@@ -38,6 +38,16 @@ on:
         required: false
         type: string
         default: '.'
+      prepare_script:
+        description: Optional repository-relative shell script to prepare the build context in this same job.
+        required: false
+        type: string
+        default: ''
+      dotnet_version:
+        description: Optional .NET SDK version (for example 11.0.x); used only when missing.
+        required: false
+        type: string
+        default: ''
     secrets:
       REGISTRY_TOKEN:
         description: Optional registry token used instead of GITHUB_TOKEN.
@@ -73,6 +83,43 @@ jobs:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.artifact_path }}
 
+      - name: Detect requested .NET SDK
+        if: inputs.dotnet_version != ''
+        id: sdk
+        shell: bash
+        env:
+          REQUESTED_SDK: ${{ inputs.dotnet_version }}
+        run: |
+          set -euo pipefail
+          if [[ "$REQUESTED_SDK" == *.x ]]; then
+            prefix="${REQUESTED_SDK%x}"
+            if dotnet --list-sdks 2>/dev/null | grep -qF "$prefix"; then
+              echo "available=true" >> "$GITHUB_OUTPUT"
+            fi
+          elif dotnet --list-sdks 2>/dev/null | awk '{print $1}' | grep -Fxq "$REQUESTED_SDK"; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up requested .NET SDK
+        if: inputs.dotnet_version != '' && steps.sdk.outputs.available != 'true'
+        uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: ${{ inputs.dotnet_version }}
+      - name: Prepare build context in place
+        if: inputs.prepare_script != ''
+        shell: bash
+        env:
+          PREPARE_SCRIPT: ${{ inputs.prepare_script }}
+        run: |
+          set -euo pipefail
+          script="$(realpath -e -- "$PREPARE_SCRIPT")"
+          case "$script" in
+            "$GITHUB_WORKSPACE"/*) ;;
+            *) echo "Preparation script must be in the checked-out repository." >&2; exit 1 ;;
+          esac
+          test -f "$script"
+          bash "$script"
       # A disposable hosted runner uses the GitHub Actions cache backend.
       # The desktop and ARC runners reuse their persistent local Docker daemon.
       - name: Set up Docker Buildx (GitHub-hosted)
