@@ -49,6 +49,12 @@ on:
         type: string
         default: ''
     secrets:
+      NUGET_RESTORE_TOKEN:
+        description: Optional read-only NuGet credential for the preparation script.
+        required: false
+      NUGET_RESTORE_USERNAME:
+        description: Optional NuGet credential username for the preparation script.
+        required: false
       REGISTRY_TOKEN:
         description: Optional registry token used instead of GITHUB_TOKEN.
         required: false
@@ -111,6 +117,8 @@ jobs:
         shell: bash
         env:
           PREPARE_SCRIPT: ${{ inputs.prepare_script }}
+          NUGET_RESTORE_TOKEN: ${{ secrets.NUGET_RESTORE_TOKEN }}
+          NUGET_RESTORE_USERNAME: ${{ secrets.NUGET_RESTORE_USERNAME }}
         run: |
           set -euo pipefail
           script="$(realpath -e -- "$PREPARE_SCRIPT")"
